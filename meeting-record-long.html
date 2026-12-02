@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>อัดเสียงยาว + จัดทำรายงานการประชุมสภา อบต.</title>
+  <style>
+    :root {
+      --primary: #1e3a8a;
+      --primary-light: #eff6ff;
+      --danger: #b91c1c;
+      --success: #15803d;
+      --border: #cbd5e1;
+      --bg: #f8fafc;
+      --text: #0f172a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Sarabun", "TH Sarabun New", Tahoma, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .app-container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 16px;
+    }
+    @media (max-width: 900px) {
+      .app-container { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+      margin-bottom: 14px;
+    }
+    h1 { font-size: 1.3rem; margin: 0 0 4px; color: var(--primary); }
+    h2 { font-size: 1.08rem; margin: 0 0 10px; color: var(--primary); border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; }
+    label { display: block; font-weight: 600; font-size: 0.92rem; margin-bottom: 4px; }
+    input[type="text"], input[type="password"], select, textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 0.95rem;
+    }
+    textarea { min-height: 95px; resize: vertical; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    button {
+      border: none;
+      border-radius: 7px;
+      padding: 9px 14px;
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-rec { background: var(--success); color: #fff; }
+    .btn-rec.recording { background: var(--danger); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-secondary { background: #e2e8f0; color: #1e293b; }
+    .status-bar {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: var(--primary-light);
+      font-size: 0.92rem;
+      color: var(--primary);
+    }
+    .timer { font-weight: 700; font-variant-numeric: tabular-nums; }
+    .doc-sheet {
+      background: #fff;
+      padding: 28px 32px;
+      border: 1px solid #94a3b8;
+      border-radius: 6px;
+      font-size: 1.05rem;
+    }
+    .doc-center { text-align: center; font-weight: 700; }
+    .doc-agenda-block { margin-top: 14px; }
+    .doc-agenda-title { font-weight: 700; margin-bottom: 4px; }
+    .doc-body-text { white-space: pre-line; margin-left: 12px; }
+    .sign-grid {
+      margin-top: 32px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      text-align: center;
+    }
+    @media print {
+      body { background: #fff; }
+      .no-print { display: none !important; }
+      .app-container { display: block; max-width: 100%; padding: 0; }
+      .doc-sheet { border: none; padding: 0; box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <div class="no-print">
+      <div class="card">
+        <h1>ผู้ช่วยอัดเสียงยาว &amp; จัดทำรายงานการประชุมสภา อบต.</h1>
+        <div>บันทึกเสียงยาวด้วย MediaRecorder + เกลาเนื้อหาและมติลงฟอร์มมาตรฐาน</div>
+      </div>
+
+      <div class="card">
+        <h2>1. ข้อมูลการประชุม &amp; Gemini API Key</h2>
+        <div class="row-2">
+          <div>
+            <label>ครั้งที่ประชุม / สมัยประชุม</label>
+            <input type="text" id="meetingRound" value="สมัยประชุมสามัญ สมัยที่ 1 ประจำปี พ.ศ. 2569 ครั้งที่ 1" />
+          </div>
+          <div>
+            <label>วันที่ประชุม</label>
+            <input type="text" id="meetingDate" value="วันที่ 2 ธันวาคม พ.ศ. 2569" />
+          </div>
+        </div>
+        <div style="margin-top: 8px;">
+          <label>Gemini API Key (ใช้เมื่อกดปุ่มให้ Gemini เรียบเรียงลงฟอร์ม)</label>
+          <input type="password" id="apiKeyInput" placeholder="วาง Gemini API Key ที่นี่" />
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>2. อัดเสียงยาวทั้งการประชุม</h2>
+        <div class="btn-group">
+          <button type="button" id="btnStartRec" class="btn-rec" onclick="startRecording()">เริ่มอัดเสียงยาว</button>
+          <button type="button" id="btnStopRec" class="btn-secondary" onclick="stopRecording()" disabled>หยุดอัดเสียง</button>
+          <button type="button" id="btnDownloadAudio" class="btn-primary" onclick="downloadAudio()" disabled>ดาวน์โหลดไฟล์เสียง</button>
+        </div>
+        <div id="recStatus" class="status-bar">
+          สถานะ: พร้อมบันทึกเสียง | เวลาที่อัด: <span id="timerText" class="timer">00:00:00</span>
+        </div>
+        <audio id="audioPreview" controls style="width: 100%; margin-top: 10px; display: none;"></audio>
+      </div>
+
+      <div class="card">
+        <h2>3. นำบันทึกย่อ / ข้อความถอดได้มาเรียบเรียงลงวาระ</h2>
+        <div style="margin-bottom: 8px;">
+          <label>เลือกวาระที่จะหยอดเนื้อหา</label>
+          <select id="agendaSelect">
+            <option value="ระเบียบวาระที่ 1 เรื่องที่ประธานแจ้งให้ที่ประชุมทราบ">ระเบียบวาระที่ 1 เรื่องที่ประธานแจ้งให้ที่ประชุมทราบ</option>
+            <option value="ระเบียบวาระที่ 2 เรื่องรับรองรายงานการประชุมครั้งที่แล้ว">ระเบียบวาระที่ 2 เรื่องรับรองรายงานการประชุมครั้งที่แล้ว</option>
+            <option value="ระเบียบวาระที่ 3 เรื่องเสนอเพื่อพิจารณา">ระเบียบวาระที่ 3 เรื่องเสนอเพื่อพิจารณา</option>
+            <option value="ระเบียบวาระที่ 4 เรื่องอื่นๆ (ถ้ามี)">ระเบียบวาระที่ 4 เรื่องอื่นๆ (ถ้ามี)</option>
+          </select>
+        </div>
+        <label>ข้อความที่ถอดได้จากไฟล์เสียง / บันทึกย่อของวาระนี้</label>
+        <textarea id="notesInput" placeholder="วางข้อความที่ถอดได้หรือบันทึกย่อของวาระนี้ (แยกส่วนที่พูดนอกประเด็นออกก่อนได้)..."></textarea>
+        <div class="btn-group">
+          <button type="button" id="btnFormatGemini" class="btn-primary" onclick="formatNoteWithGemini()">ให้ Gemini เกลาเป็นภาษาราชการลงฟอร์ม</button>
+          <button type="button" class="btn-secondary" onclick="pushNotesDirectly()">หยอดลงฟอร์มโดยตรง</button>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card no-print">
+        <div class="btn-group" style="margin-top: 0;">
+          <button type="button" class="btn-primary" onclick="window.print()">พิมพ์ / บันทึกเป็น PDF พร้อมลงนาม</button>
+          <button type="button" class="btn-secondary" onclick="exportWord()">ดาวน์โหลดไฟล์ Word (.doc)</button>
+        </div>
+      </div>
+
+      <div id="printArea" class="doc-sheet">
+        <div class="doc-center">รายงานการประชุมสภาองค์การบริหารส่วนตำบล</div>
+        <div class="doc-center" id="docRoundText">สมัยประชุมสามัญ สมัยที่ 1 ประจำปี พ.ศ. 2569 ครั้งที่ 1</div>
+        <div class="doc-center" id="docDateText" style="font-weight: 400; margin-bottom: 14px;">วันที่ 2 ธันวาคม พ.ศ. 2569</div>
+
+        <div class="doc-agenda-block">
+          <div class="doc-agenda-title">ระเบียบวาระที่ 1 เรื่องที่ประธานแจ้งให้ที่ประชุมทราบ</div>
+          <div class="doc-body-text" id="content-w1">(ยังไม่มีการบันทึกเนื้อหา)</div>
+        </div>
+        <div class="doc-agenda-block">
+          <div class="doc-agenda-title">ระเบียบวาระที่ 2 เรื่องรับรองรายงานการประชุมครั้งที่แล้ว</div>
+          <div class="doc-body-text" id="content-w2">(ยังไม่มีการบันทึกเนื้อหา)</div>
+        </div>
+        <div class="doc-agenda-block">
+          <div class="doc-agenda-title">ระเบียบวาระที่ 3 เรื่องเสนอเพื่อพิจารณา</div>
+          <div class="doc-body-text" id="content-w3">(ยังไม่มีการบันทึกเนื้อหา)</div>
+        </div>
+        <div class="doc-agenda-block">
+          <div class="doc-agenda-title">ระเบียบวาระที่ 4 เรื่องอื่นๆ (ถ้ามี)</div>
+          <div class="doc-body-text" id="content-w4">(ยังไม่มีการบันทึกเนื้อหา)</div>
+        </div>
+
+        <div class="sign-grid">
+          <div>
+            <div>ลงชื่อ .................................................... ผู้จดรายงานการประชุม</div>
+            <div>( .................................................... )</div>
+            <div>เลขานุการสภาองค์การบริหารส่วนตำบล</div>
+          </div>
+          <div>
+            <div>ลงชื่อ .................................................... ผู้ตรวจรายงานการประชุม</div>
+            <div>( .................................................... )</div>
+            <div>ประธานสภาองค์การบริหารส่วนตำบล</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const AGENDA_TO_ID = {
+      "ระเบียบวาระที่ 1 เรื่องที่ประธานแจ้งให้ที่ประชุมทราบ": "content-w1",
+      "ระเบียบวาระที่ 2 เรื่องรับรองรายงานการประชุมครั้งที่แล้ว": "content-w2",
+      "ระเบียบวาระที่ 3 เรื่องเสนอเพื่อพิจารณา": "content-w3",
+      "ระเบียบวาระที่ 4 เรื่องอื่นๆ (ถ้ามี)": "content-w4"
+    };
+
+    const apiKeyInput = document.getElementById("apiKeyInput");
+    apiKeyInput.value = localStorage.getItem("gemini_api_key_long") || "";
+    apiKeyInput.addEventListener("change", () => {
+      localStorage.setItem("gemini_api_key_long", apiKeyInput.value.trim());
+    });
+
+    function syncHeader() {
+      document.getElementById("docRoundText").textContent = document.getElementById("meetingRound").value;
+      document.getElementById("docDateText").textContent = document.getElementById("meetingDate").value;
+    }
+    ["meetingRound", "meetingDate"].forEach(id => {
+      document.getElementById(id).addEventListener("input", syncHeader);
+    });
+
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let audioBlob = null;
+    let timerInterval = null;
+    let secondsElapsed = 0;
+
+    function formatHMS(sec) {
+      const h = String(Math.floor(sec / 3600)).padStart(2, "0");
+      const m = String(Math.floor((sec % 3600) / 60)).padStart(2, "0");
+      const s = String(sec % 60).padStart(2, "0");
+      return `${h}:${m}:${s}`;
+    }
+
+    async function startRecording() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioChunks = [];
+        mediaRecorder = new MediaRecorder(stream);
+
+        mediaRecorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) audioChunks.push(e.data);
+        };
+
+        mediaRecorder.onstop = () => {
+          audioBlob = new Blob(audioChunks, { type: mediaRecorder.mimeType || "audio/webm" });
+          const url = URL.createObjectURL(audioBlob);
+          const audioEl = document.getElementById("audioPreview");
+          audioEl.src = url;
+          audioEl.style.display = "block";
+          document.getElementById("btnDownloadAudio").disabled = false;
+          stream.getTracks().forEach(t => t.stop());
+        };
+
+        mediaRecorder.start(10000); // เก็บข้อมูลทุก 10 วินาที
+        secondsElapsed = 0;
+        document.getElementById("timerText").textContent = "00:00:00";
+        timerInterval = setInterval(() => {
+          secondsElapsed++;
+          document.getElementById("timerText").textContent = formatHMS(secondsElapsed);
+        }, 1000);
+
+        document.getElementById("btnStartRec").disabled = true;
+        document.getElementById("btnStartRec").classList.add("recording");
+        document.getElementById("btnStopRec").disabled = false;
+        document.getElementById("recStatus").firstChild.textContent = "สถานะ: กำลังอัดเสียงยาว... | ";
+      } catch (err) {
+        alert("ไม่สามารถเปิดใช้งานไมโครโฟนได้: " + err.message);
+      }
+    }
+
+    function stopRecording() {
+      if (mediaRecorder && mediaRecorder.state !== "inactive") {
+        mediaRecorder.stop();
+      }
+      clearInterval(timerInterval);
+      document.getElementById("btnStartRec").disabled = false;
+      document.getElementById("btnStartRec").classList.remove("recording");
+      document.getElementById("btnStopRec").disabled = true;
+      document.getElementById("recStatus").firstChild.textContent = "สถานะ: หยุดอัดแล้ว พร้อมดาวน์โหลดหรือฟังย้อนหลัง | ";
+    }
+
+    function downloadAudio() {
+      if (!audioBlob) return;
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(audioBlob);
+      a.download = `บันทึกการประชุม_${new Date().toISOString().slice(0,10)}.webm`;
+      a.click();
+    }
+
+    function pushNotesDirectly() {
+      const agenda = document.getElementById("agendaSelect").value;
+      const text = document.getElementById("notesInput").value.trim();
+      if (!text) {
+        alert("ยังไม่มีข้อความในช่องบันทึกครับ");
+        return;
+      }
+      const el = document.getElementById(AGENDA_TO_ID[agenda]);
+      if (el.textContent.includes("(ยังไม่มีการบันทึกเนื้อหา)")) el.textContent = "";
+      el.textContent += text + "\n\n";
+    }
+
+    async function formatNoteWithGemini() {
+      const apiKey = apiKeyInput.value.trim();
+      const agenda = document.getElementById("agendaSelect").value;
+      const notes = document.getElementById("notesInput").value.trim();
+      if (!notes) {
+        alert("กรุณากรอกข้อความถอดได้หรือบันทึกย่อก่อนครับ");
+        return;
+      }
+      if (!apiKey) {
+        alert("กรุณากรอก Gemini API Key ก่อนครับ");
+        return;
+      }
+
+      const btn = document.getElementById("btnFormatGemini");
+      btn.disabled = true;
+      btn.textContent = "กำลังเรียบเรียง...";
+
+      const prompt = `คุณเป็นผู้ช่วยจัดทำร่างรายงานการประชุมสภา อบต. กรุณาเรียบเรียงเนื้อหาต่อไปนี้ให้เป็นภาษาราชการที่สุภาพ ชัดเจน และคงรายละเอียดคำอภิปราย ข้อเสนอ เหตุผล และมติที่ประชุมไว้ครบถ้วน โดยตัดเรื่องนอกประเด็นที่ไม่เกี่ยวกับวาระออก ห้ามแต่งข้อมูลหรือตัวเลขใหม่\n\n${agenda}\nเนื้อหา:\n${notes}`;
+
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+          }
+        );
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error?.message || "เรียก Gemini API ไม่สำเร็จ");
+        const outText = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        const el = document.getElementById(AGENDA_TO_ID[agenda]);
+        if (el.textContent.includes("(ยังไม่มีการบันทึกเนื้อหา)")) el.textContent = "";
+        el.textContent += outText.trim() + "\n\n";
+      } catch (err) {
+        alert("เกิดข้อผิดพลาด: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "ให้ Gemini เกลาเป็นภาษาราชการลงฟอร์ม";
+      }
+    }
+
+    function exportWord() {
+      syncHeader();
+      const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>รายงานการประชุม</title></head><body style="font-family:'TH Sarabun New','Sarabun',sans-serif;font-size:16pt;">${document.getElementById("printArea").innerHTML}</body></html>`;
+      const blob = new Blob(["\ufeff", html], { type: "application/msword" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "รายงานการประชุมสภา_อบต.doc";
+      a.click();
+    }
+  </script>
+</body>
+</html>
